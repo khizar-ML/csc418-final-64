@@ -24,3 +24,24 @@ jobs:
           platforms: linux/amd64,linux/arm64
           tags: shopcalc-64:${{ github.sha }}
           outputs: type=oci,dest=/tmp/shopcalc.tar
+      - name: Check the running Java 17 container
+        run: |
+          docker build -t shopcalc-64:test .
+          docker run -d --name shopcalc-64 -e REG_NO=FA23-BSE-064 -p 127.0.0.1:8064:8080 shopcalc-64:test
+          base=http://127.0.0.1:8064
+          date -u
+          docker ps --filter name=shopcalc-64
+          for i in $(seq 1 20); do curl -fsS --max-time 2 "$base/health" && break; sleep 1; done
+          curl -fsS --max-time 3 "$base/health"
+          check() {
+            status=$(curl -sS -o /tmp/result -w '%{http_code}' "$base$1")
+            echo "$1 HTTP $status $(cat /tmp/result)"
+            test "$status" = "$2"
+            if [ "$#" = 3 ]; then test "$(cat /tmp/result)" = "$3"; fi
+          }
+          check / 200 "ShopCalc - RegNo: FA23-BSE-064"
+          check '/score?x=5' 200 27
+          check '/score?x=-5' 200 -3
+          check /score 400
+          check '/score?x=bad' 400
+          curl -fsS "$base/metrics" | grep 'endpoint="/score"'
