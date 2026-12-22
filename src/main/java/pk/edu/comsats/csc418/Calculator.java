@@ -2,6 +2,13 @@ package pk.edu.comsats.csc418;
 
 public class Calculator {
 
+    private static final int K = 3;
+    private static final int C = 12;
+
+    public long score(int x) {
+        return (long) x * K + C;
+    }
+
     public int add(int a, int b) {
         return a + b;
     }
