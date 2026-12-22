@@ -10,6 +10,18 @@ class CalculatorTest {
     private final Calculator calc = new Calculator();
 
     @Test
+    void zeroReturnsOffset() { assertEquals(12, calc.score(0)); }
+
+    @Test
+    void positiveScore() { assertEquals(27, calc.score(5)); }
+
+    @Test
+    void negativeScore() { assertEquals(-3, calc.score(-5)); }
+
+    @Test
+    void largeScore() { assertEquals(6442450953L, calc.score(Integer.MAX_VALUE)); }
+
+    @Test
     void addsTwoNumbers() {
         assertEquals(5, calc.add(2, 3));
     }
