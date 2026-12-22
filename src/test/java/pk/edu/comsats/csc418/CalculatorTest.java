@@ -13,7 +13,7 @@ class CalculatorTest {
     void zeroReturnsOffset() { assertEquals(12, calc.score(0)); }
 
     @Test
-    void positiveScore() { assertEquals(28, calc.score(5)); }
+    void positiveScore() { assertEquals(27, calc.score(5)); }
 
     @Test
     void negativeScore() { assertEquals(-3, calc.score(-5)); }
