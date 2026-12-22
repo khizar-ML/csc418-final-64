@@ -1,0 +1,90 @@
+- name: Configure local monitoring
+  hosts: localhost
+  connection: local
+  become: true
+  vars:
+    interval: 15s
+    ansible_python_interpreter: /usr/bin/python3
+    node_target: 127.0.0.1:9100
+    app_target: 127.0.0.1:8064
+    service_args:
+      prometheus: --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/var/lib/prometheus --storage.tsdb.retention.time=2d
+      node_exporter: --web.listen-address=127.0.0.1:9100
+    releases:
+      - { name: prometheus, version: 3.5.0 }
+      - { name: node_exporter, version: 1.9.1 }
+  tasks:
+    - name: Create monitoring user
+      user:
+        name: prometheus
+        system: true
+        create_home: false
+        shell: /sbin/nologin
+    - name: Prepare directories
+      file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        mode: '0755'
+      loop:
+        - { path: /etc/prometheus, owner: root }
+        - { path: /var/lib/prometheus, owner: prometheus }
+    - name: Extract pinned releases
+      unarchive:
+        src: "https://github.com/prometheus/{{ item.name }}/releases/download/v{{ item.version }}/{{ item.name }}-{{ item.version }}.linux-amd64.tar.gz"
+        remote_src: true
+        dest: /opt
+        creates: "/opt/{{ item.name }}-{{ item.version }}.linux-amd64/{{ item.name }}"
+      loop: "{{ releases }}"
+    - name: Install server and validator
+      copy:
+        remote_src: true
+        src: "/opt/prometheus-{{ releases[0].version }}.linux-amd64/{{ item }}"
+        dest: "/usr/local/bin/{{ item }}"
+        mode: '0755'
+      loop: [prometheus, promtool]
+      notify: Restart Prometheus
+    - name: Install exporter
+      copy:
+        remote_src: true
+        src: "/opt/node_exporter-{{ releases[1].version }}.linux-amd64/node_exporter"
+        dest: /usr/local/bin/node_exporter
+        mode: '0755'
+      notify: Restart exporter
+    - name: Install checked rules
+      copy:
+        src: alerts.yml
+        dest: /etc/prometheus/alerts.yml
+        mode: '0644'
+        validate: /usr/local/bin/promtool check rules %s
+      notify: Restart Prometheus
+    - name: Install checked configuration
+      template:
+        src: prometheus.yml.j2
+        dest: /etc/prometheus/prometheus.yml
+        mode: '0644'
+        validate: /usr/local/bin/promtool check config %s
+      notify: Restart Prometheus
+    - name: Define system services
+      template:
+        src: service.j2
+        dest: "/etc/systemd/system/{{ item }}.service"
+        mode: '0644'
+      loop: [node_exporter, prometheus]
+      notify: [Restart exporter, Restart Prometheus]
+    - name: Enable and repair services
+      systemd:
+        name: "{{ item }}"
+        daemon_reload: true
+        enabled: true
+        state: started
+      loop: [node_exporter, prometheus]
+  handlers:
+    - name: Restart exporter
+      systemd:
+        name: node_exporter
+        state: restarted
+    - name: Restart Prometheus
+      systemd:
+        name: prometheus
+        state: restarted

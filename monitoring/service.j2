@@ -1,0 +1,12 @@
+[Unit]
+Description={{ item }}
+After=network-online.target
+
+[Service]
+User=prometheus
+ExecStart=/usr/local/bin/{{ item }} {{ service_args[item] }}
+Restart=on-failure
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
